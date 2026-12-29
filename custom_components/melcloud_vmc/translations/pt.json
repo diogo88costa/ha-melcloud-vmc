@@ -1,0 +1,1 @@
+{"config":{"step":{"user":{"title":"MELCloud VMC","description":"Usa a conta já configurada na integração oficial MELCloud."}},"abort":{"no_melcloud":"Configura primeiro a integração oficial MELCloud.","single_instance_allowed":"Já está configurada."}}}

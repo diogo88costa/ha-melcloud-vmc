@@ -44,16 +44,34 @@ class VmcCoordinator(DataUpdateCoordinator[None]):
     async def _async_update_data(self) -> None:
         try:
             async with asyncio.timeout(30):
-                await self.device.update()
+                await self._async_read()
         except ClientResponseError as err:
             if err.status == 401:
                 # A integração oficial renova o token; recarregar para o ler.
                 self.hass.config_entries.async_schedule_reload(
                     self.config_entry.entry_id
                 )
-            raise UpdateFailed(f"MELCloud: HTTP {err.status}") from err
+            path = err.request_info.real_url.path if err.request_info else "?"
+            raise UpdateFailed(f"MELCloud: HTTP {err.status} em {path}") from err
         except ERRORS as err:
             raise UpdateFailed(f"MELCloud: {err!r}") from err
+
+    async def _async_read(self) -> None:
+        """Ler só o estado.
+
+        Device.update() pede também o relatório de energia e os modelos das
+        unidades, que o MELCloud recusa (HTTP 500) em algumas VMC.
+        """
+        dev = self.device
+        client = dev._client  # noqa: SLF001
+        await client.update_confs()
+        for conf in client.device_confs:
+            if (
+                conf.get("DeviceID") == dev.device_id
+                and conf.get("BuildingID") == dev.building_id
+            ):
+                dev._device_conf = conf  # noqa: SLF001
+        dev._state = await client.fetch_device_state(dev)  # noqa: SLF001
 
     async def async_write(self, properties: dict[str, Any]) -> None:
         """Enviar uma alteração à VMC."""
